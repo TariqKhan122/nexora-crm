@@ -1,15 +1,36 @@
-import { Contact2 } from "lucide-react";
-import { ModuleFoundationView } from "@/components/shared/module-foundation-view";
+import { redirect } from "next/navigation";
+import { getCurrentServerUser } from "@/lib/auth/session";
+import { companyService } from "@/services/company.service";
+import { contactService } from "@/services/contact.service";
+import { ContactsDirectory } from "@/components/contacts/contacts-directory";
 
-export default function ContactsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ContactsPage() {
+  const user = await getCurrentServerUser();
+  if (!user) redirect("/login");
+
+  const [contactResult, companyResult] = await Promise.all([
+    contactService.listContacts(user, { page: "1", pageSize: "10" }),
+    companyService.listCompanies(user, { page: "1", pageSize: "100" }),
+  ]);
+
   return (
-    <ModuleFoundationView
-      title="Contacts"
-      description="Manage customer decision-makers linked to companies, leads, and active deals."
-      phaseLabel="Phase 03 Module"
-      icon={Contact2}
-      emptyTitle="Contact directory activates in Phase 03"
-      emptyDescription="Create, edit, search, and link contacts to companies, leads, and opportunities with full relational integrity."
+    <ContactsDirectory
+      isAdmin={user.role === "ADMIN"}
+      initialItems={contactResult.items.map((c) => ({
+        id: c.id,
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        companyId: c.companyId,
+        archivedAt: c.archivedAt ? c.archivedAt.toISOString() : null,
+        createdAt: c.createdAt.toISOString(),
+        company: c.company,
+        _count: c._count,
+      }))}
+      initialPagination={contactResult.pagination}
+      companies={companyResult.items.map((c) => ({ id: c.id, label: c.name }))}
     />
   );
 }
