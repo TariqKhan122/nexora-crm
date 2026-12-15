@@ -8,5 +8,6 @@ describe("GET /api/health", () => {
     const body = await response.json();
     expect(body.status).toBe("ok");
     expect(body.service).toBe("nexora-crm");
+    expect(body).not.toHaveProperty("phase");
   });
 });

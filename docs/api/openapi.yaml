@@ -1,0 +1,828 @@
+openapi: 3.1.0
+info:
+  title: NEXORA CRM API
+  version: 1.0.0
+  description: >-
+    API contract for the implemented NEXORA CRM Route Handlers. CRM endpoints
+    require the signed HttpOnly session cookie unless explicitly noted. Admins
+    can access cross-owner records; Sales Representatives are restricted to
+    records they own and authorized nested relationships. Mutations validate
+    browser Origin or Referer when supplied. There is no permissive CORS policy.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Authentication
+  - name: Users
+  - name: Leads
+  - name: Companies
+  - name: Contacts
+  - name: Deals
+  - name: Tasks
+  - name: Activities
+  - name: Notifications
+  - name: Dashboard
+  - name: AI
+  - name: Health
+paths:
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Create a session
+      description: Rate limited by client IP and normalized email. Inactive users cannot log in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+            example: {email: rep@example.test, password: ExamplePass123}
+      responses:
+        '200': {$ref: '#/components/responses/LoginSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current session and clear its cookie
+      responses:
+        '200':
+          description: Session cleared (safe to call without a cookie).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogoutResponse'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the current safe user profile
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/UserSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List users
+      description: Admin only. Returns safe user fields, never password hashes.
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Users]
+      summary: Create a user
+      description: Admin only. Password is hashed before persistence.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateUserRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/users/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [Users]
+      summary: Update a user's name or role
+      description: Admin only.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/users/{id}/status:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [Users]
+      summary: Activate or deactivate a user
+      description: Admin only. Deactivation revokes that user's sessions.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [isActive], properties: {isActive: {type: boolean}}, additionalProperties: false}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/leads:
+    get:
+      tags: [Leads]
+      summary: List leads
+      description: Admin sees all authorized results; representatives see their assigned leads. Supports pagination, filters, sorting, and includeArchived.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/LeadStatus'}}
+        - {name: source, in: query, schema: {$ref: '#/components/schemas/LeadSource'}}
+        - {name: priority, in: query, schema: {$ref: '#/components/schemas/Priority'}}
+        - {name: ownerId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: sortBy, in: query, schema: {type: string, enum: [fullName, email, status, priority, source, createdAt, updatedAt], default: createdAt}}
+        - {$ref: '#/components/parameters/sortOrder'}
+        - {$ref: '#/components/parameters/includeArchived'}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Leads]
+      summary: Create a lead
+      description: Representatives are assigned as owner; only admins may assign another owner. Nested records must be accessible.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateLeadRequest'}
+            example: {fullName: Rae Example, email: rae@example.test, source: WEBSITE, status: NEW, priority: MEDIUM}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/leads/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [Leads]
+      summary: Get an authorized lead and its related records
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Leads]
+      summary: Update or archive a lead
+      description: A genuine transition to QUALIFIED creates the owner's follow-up task, notification, and idempotency event in the same transaction. Representatives cannot transfer ownership.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateLeadRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [Leads]
+      summary: Archive a lead
+      description: Soft archive; behavior follows the application dependency rules.
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/companies:
+    get:
+      tags: [Companies]
+      summary: List companies
+      description: Authorized companies; representatives are restricted to companies related to their accessible CRM records.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: sortBy, in: query, schema: {type: string, enum: [name, industry, createdAt, updatedAt], default: name}}
+        - {$ref: '#/components/parameters/sortOrder'}
+        - {$ref: '#/components/parameters/includeArchived'}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Companies]
+      summary: Create a company
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, minLength: 2, maxLength: 140}, website: {type: [string, 'null'], maxLength: 255}, industry: {type: [string, 'null'], maxLength: 100}}}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/companies/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [Companies]
+      summary: Get an authorized company
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Companies]
+      summary: Update a company
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string, minLength: 2, maxLength: 140}, website: {type: [string, 'null'], maxLength: 255}, industry: {type: [string, 'null'], maxLength: 100}, archived: {type: boolean}}}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [Companies]
+      summary: Archive a company
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/contacts:
+    get:
+      tags: [Contacts]
+      summary: List authorized contacts
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: companyId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: sortBy, in: query, schema: {type: string, enum: [name, email, createdAt, updatedAt], default: createdAt}}
+        - {$ref: '#/components/parameters/sortOrder'}
+        - {$ref: '#/components/parameters/includeArchived'}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Contacts]
+      summary: Create a contact
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, email], properties: {name: {type: string, minLength: 2, maxLength: 120}, email: {type: string, format: email}, phone: {type: [string, 'null'], maxLength: 40}, companyId: {type: [string, 'null'], maxLength: 64}}}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/contacts/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [Contacts]
+      summary: Get an authorized contact
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Contacts]
+      summary: Update a contact
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string, minLength: 2, maxLength: 120}, email: {type: string, format: email}, phone: {type: [string, 'null'], maxLength: 40}, companyId: {type: [string, 'null'], maxLength: 64}, archived: {type: boolean}}}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [Contacts]
+      summary: Archive a contact
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/deals:
+    get:
+      tags: [Deals]
+      summary: List authorized deals
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: stage, in: query, schema: {$ref: '#/components/schemas/DealStage'}}
+        - {name: ownerId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: companyId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: leadId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: expectedCloseFrom, in: query, schema: {type: string, format: date}}
+        - {name: expectedCloseTo, in: query, schema: {type: string, format: date}}
+        - {name: sortBy, in: query, schema: {type: string, enum: [title, estimatedValue, expectedCloseDate, stage, createdAt, updatedAt], default: createdAt}}
+        - {$ref: '#/components/parameters/sortOrder'}
+        - {$ref: '#/components/parameters/includeArchived'}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Deals]
+      summary: Create a deal and its initial stage history
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDealRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/deals/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [Deals]
+      summary: Get an authorized deal, relations, and stage history
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Deals]
+      summary: Update deal details or archive it
+      description: Stage changes are performed via the stage resource. Representatives cannot transfer deal ownership.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateDealRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/deals/{id}/stage:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [Deals]
+      summary: Transition a deal stage and append history
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [stage], properties: {stage: {$ref: '#/components/schemas/DealStage'}}, additionalProperties: false}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/tasks:
+    get:
+      tags: [Tasks]
+      summary: List authorized tasks
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/TaskStatus'}}
+        - {name: ownerId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: dueFrom, in: query, schema: {type: string, format: date}}
+        - {name: dueTo, in: query, schema: {type: string, format: date}}
+        - {name: bucket, in: query, schema: {type: string, enum: [all, upcoming, overdue], default: all}}
+        - {name: sortBy, in: query, schema: {type: string, enum: [title, dueDate, status, createdAt, updatedAt], default: dueDate}}
+        - {$ref: '#/components/parameters/sortOrder'}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      description: Representatives may assign tasks only to themselves. Exactly zero or one CRM relation may be set.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTaskRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/tasks/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [Tasks]
+      summary: Get an authorized task
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Tasks]
+      summary: Update an authorized task
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateTaskRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/tasks/{id}/status:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [Tasks]
+      summary: Change task status
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {$ref: '#/components/schemas/TaskStatus'}}, additionalProperties: false}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/activities:
+    get:
+      tags: [Activities]
+      summary: List authorized activities
+      description: Up to one of leadId, contactId, or dealId may be supplied.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {$ref: '#/components/parameters/pageSize'}
+        - {$ref: '#/components/parameters/search'}
+        - {name: leadId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: contactId, in: query, schema: {type: string, maxLength: 64}}
+        - {name: dealId, in: query, schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Activities]
+      summary: Create an activity
+      description: Exactly one of leadId, contactId, or dealId is required and must be accessible to the user.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [content], properties: {type: {type: string, enum: [NOTE, CALL, EMAIL, MEETING, STATUS_CHANGE], default: NOTE}, content: {type: string, minLength: 1, maxLength: 5000}, leadId: {type: [string, 'null']}, contactId: {type: [string, 'null']}, dealId: {type: [string, 'null']}}, additionalProperties: false}
+      responses:
+        '201': {$ref: '#/components/responses/ItemCreated'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: List the current user's latest notifications
+      description: Returns at most 20 notifications and the unread count; private to the authenticated user.
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ListSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/notifications/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [Notifications]
+      summary: Mark an owned notification read or unread
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [isRead], properties: {isRead: {type: boolean}}, additionalProperties: false}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/dashboard/analytics:
+    get:
+      tags: [Dashboard]
+      summary: Get role-scoped dashboard analytics
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/ai/leads/{id}/summary:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [AI]
+      summary: Generate a lead summary
+      description: Authorized lead context only; limited to 8 calls per user per 10 minutes. Gemini key is server-side, provider storage is disabled, and response is not persisted.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+            example: {}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '502': {$ref: '#/components/responses/UpstreamError'}
+        '503': {$ref: '#/components/responses/UpstreamError'}
+        '504': {$ref: '#/components/responses/UpstreamError'}
+  /api/ai/leads/{id}/email-draft:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [AI]
+      summary: Generate an editable email draft
+      description: Draft is returned for human review only; it is not sent or persisted. Same AI authorization and rate limit as lead summary.
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [type], properties: {type: {type: string, enum: [INTRODUCTION, FOLLOW_UP, MEETING_REQUEST, PROPOSAL_FOLLOW_UP]}, instructions: {type: string, maxLength: 1000}}, additionalProperties: false}
+            example: {type: FOLLOW_UP, instructions: Keep it concise and ask for the decision timeline.}
+      responses:
+        '200': {$ref: '#/components/responses/ItemSuccess'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '502': {$ref: '#/components/responses/UpstreamError'}
+        '503': {$ref: '#/components/responses/UpstreamError'}
+        '504': {$ref: '#/components/responses/UpstreamError'}
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Check application process health
+      description: Public liveness endpoint; does not report secrets or detailed dependency state.
+      security: []
+      responses:
+        '200':
+          description: Process is responding.
+          content:
+            application/json:
+              schema: {type: object, required: [status, service, timestamp], properties: {status: {type: string, example: ok}, service: {type: string, example: nexora-crm}, timestamp: {type: string, format: date-time}}}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: nexora_session
+      description: Signed HttpOnly session cookie set by POST /api/auth/login. Raw bearer tokens are not accepted.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 64}
+    page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    pageSize:
+      name: pageSize
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 10}
+    search:
+      name: search
+      in: query
+      schema: {type: string, maxLength: 120}
+    sortOrder:
+      name: sortOrder
+      in: query
+      schema: {type: string, enum: [asc, desc], default: desc}
+    includeArchived:
+      name: includeArchived
+      in: query
+      description: Set true to include soft-archived records, subject to authorization.
+      schema: {type: boolean, default: false}
+  schemas:
+    LeadSource:
+      type: string
+      enum: [WEBSITE, REFERRAL, SOCIAL_MEDIA, OTHER]
+    LeadStatus:
+      type: string
+      enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, LOST]
+    Priority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+    DealStage:
+      type: string
+      enum: [NEW_OPPORTUNITY, IN_DISCUSSION, PROPOSAL, NEGOTIATION, WON, LOST]
+    TaskStatus:
+      type: string
+      enum: [PENDING, COMPLETED, CANCELLED]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string, minLength: 6, maxLength: 128, writeOnly: true}
+      additionalProperties: true
+    CreateUserRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 100}
+        email: {type: string, format: email}
+        password: {type: string, minLength: 8, maxLength: 128, writeOnly: true}
+        role: {type: string, enum: [ADMIN, SALES_REP], default: SALES_REP}
+    UpdateUserRequest:
+      type: object
+      properties:
+        name: {type: string, minLength: 2, maxLength: 100}
+        role: {type: string, enum: [ADMIN, SALES_REP]}
+    CreateLeadRequest:
+      type: object
+      required: [fullName, email]
+      properties:
+        fullName: {type: string, minLength: 2, maxLength: 120}
+        email: {type: string, format: email}
+        phone: {type: [string, 'null'], maxLength: 40}
+        companyName: {type: [string, 'null'], maxLength: 120}
+        companyId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+        source: {$ref: '#/components/schemas/LeadSource'}
+        status: {$ref: '#/components/schemas/LeadStatus'}
+        priority: {$ref: '#/components/schemas/Priority'}
+        notes: {type: [string, 'null'], maxLength: 5000}
+        assignedToId: {type: [string, 'null'], maxLength: 64}
+    UpdateLeadRequest:
+      type: object
+      description: All fields optional for update; representatives cannot change owner.
+      properties:
+        fullName: {type: string, minLength: 2, maxLength: 120}
+        email: {type: string, format: email}
+        phone: {type: [string, 'null'], maxLength: 40}
+        companyName: {type: [string, 'null'], maxLength: 120}
+        companyId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+        source: {$ref: '#/components/schemas/LeadSource'}
+        status: {$ref: '#/components/schemas/LeadStatus'}
+        priority: {$ref: '#/components/schemas/Priority'}
+        notes: {type: [string, 'null'], maxLength: 5000}
+        assignedToId: {type: [string, 'null'], maxLength: 64}
+        archived: {type: boolean}
+    CreateDealRequest:
+      type: object
+      required: [title, estimatedValue]
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 2, maxLength: 160}
+        estimatedValue: {oneOf: [{type: number, minimum: 0, maximum: 9999999999.99}, {type: string, pattern: '^\d+(\.\d{1,2})?$'}]}
+        expectedCloseDate: {type: [string, 'null'], format: date}
+        stage: {$ref: '#/components/schemas/DealStage'}
+        assignedToId: {type: [string, 'null'], maxLength: 64}
+        leadId: {type: [string, 'null'], maxLength: 64}
+        companyId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+    UpdateDealRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 2, maxLength: 160}
+        estimatedValue: {type: number, minimum: 0, maximum: 9999999999.99}
+        expectedCloseDate: {type: [string, 'null'], format: date}
+        assignedToId: {type: [string, 'null'], maxLength: 64}
+        leadId: {type: [string, 'null'], maxLength: 64}
+        companyId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+        archived: {type: boolean}
+    CreateTaskRequest:
+      type: object
+      required: [title, dueDate]
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 2, maxLength: 160}
+        description: {type: [string, 'null'], maxLength: 5000}
+        dueDate: {type: string, format: date}
+        assignedToId: {type: [string, 'null'], maxLength: 64}
+        leadId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+        dealId: {type: [string, 'null'], maxLength: 64}
+      description: At most one of leadId, contactId, and dealId may be non-empty.
+    UpdateTaskRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 2, maxLength: 160}
+        description: {type: [string, 'null'], maxLength: 5000}
+        dueDate: {type: string, format: date}
+        assignedToId: {type: string, maxLength: 64}
+        leadId: {type: [string, 'null'], maxLength: 64}
+        contactId: {type: [string, 'null'], maxLength: 64}
+        dealId: {type: [string, 'null'], maxLength: 64}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string, example: VALIDATION_ERROR}
+            message: {type: string, example: Request validation failed.}
+            details: {type: object, additionalProperties: true}
+    DataResponse:
+      type: object
+      required: [data]
+      properties:
+        data: {type: object, additionalProperties: true}
+        meta: {type: object, additionalProperties: true}
+  responses:
+    ValidationError:
+      description: Invalid JSON, parameter, query, or Zod-validated body. Details contain safe field-level validation messages.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: VALIDATION_ERROR, message: Request validation failed., details: {email: [Enter a valid email address.]}}}
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked session.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {error: {code: UNAUTHORIZED, message: Authentication required.}}}}
+    Forbidden:
+      description: Authenticated user lacks role, ownership, or same-origin permission.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {error: {code: FORBIDDEN, message: You do not have permission to perform this action.}}}}
+    NotFound:
+      description: Resource is missing, archived where excluded, or not visible to the caller.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {error: {code: NOT_FOUND, message: Requested resource was not found.}}}}
+    Conflict:
+      description: Unique constraint conflict.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {error: {code: CONFLICT, message: A record with this unique value already exists.}}}}
+    RateLimited:
+      description: Request limit reached. Retry-After is returned in seconds.
+      headers:
+        Retry-After: {schema: {type: integer}, description: Seconds until another attempt may be allowed.}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    UpstreamError:
+      description: AI provider is not configured, unavailable, timed out, or returned invalid output; provider details are not exposed.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    ItemSuccess:
+      description: Successful item result in the standard envelope. The data object is operation-specific and contains only safe response fields.
+      content: {application/json: {schema: {$ref: '#/components/schemas/DataResponse'}}}
+    ItemCreated:
+      description: Resource created and returned in the standard envelope.
+      content: {application/json: {schema: {$ref: '#/components/schemas/DataResponse'}}}
+    ListSuccess:
+      description: Successful collection result in the standard envelope; paginated endpoints include pagination metadata.
+      content: {application/json: {schema: {$ref: '#/components/schemas/DataResponse'}}}
+    UserSuccess:
+      description: Safe user profile with no password hash or session token.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DataResponse'}
+          example: {data: {user: {id: user_example, name: Alex Example, email: alex@example.test, role: ADMIN, isActive: true}}}
+    LoginSuccess:
+      description: Authenticated; sets the HttpOnly session cookie. Response includes safe user fields only.
+      headers:
+        Set-Cookie: {schema: {type: string}, description: HttpOnly; SameSite=Lax; Secure in production; Path=/; expiry follows configured TTL.}
+      content: {application/json: {schema: {$ref: '#/components/schemas/DataResponse'}}}
+    LogoutResponse:
+      description: Session revoked when present; cookie is cleared.
+      content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {loggedOut: {type: boolean}}}}}}}

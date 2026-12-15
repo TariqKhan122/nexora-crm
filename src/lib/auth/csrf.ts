@@ -12,25 +12,19 @@ export function assertSameOrigin(request: NextRequest): void {
     return;
   }
 
-  const origin = request.headers.get("origin");
-  if (!origin) {
-    // Non-browser API clients (curl, server integration tests) may omit Origin.
-    // Browser cross-origin mutating requests always include Origin.
+  const source = request.headers.get("origin") ?? request.headers.get("referer");
+  if (!source) {
+    // Native/server-to-server clients may omit browser provenance headers.
     return;
   }
 
-  const host = request.headers.get("host");
-  const appUrl = process.env.APP_URL;
-
   try {
-    const originUrl = new URL(origin);
-    const allowedHosts = new Set<string>();
-    if (host) allowedHosts.add(host.toLowerCase());
-    if (appUrl) {
-      allowedHosts.add(new URL(appUrl).host.toLowerCase());
-    }
+    const sourceUrl = new URL(source);
+    const canonicalOrigin = process.env.APP_URL
+      ? new URL(process.env.APP_URL).origin
+      : request.nextUrl.origin;
 
-    if (!allowedHosts.has(originUrl.host.toLowerCase())) {
+    if (sourceUrl.origin !== canonicalOrigin) {
       throw new ForbiddenError("Cross-origin request blocked.");
     }
   } catch (err) {
