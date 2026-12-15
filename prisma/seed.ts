@@ -26,6 +26,10 @@ function daysFromNow(days: number): Date {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("The synthetic demo seed is disabled in production.");
+  }
+
   const existingUsers = await prisma.user.count();
   if (existingUsers > 0) {
     console.log("Database already seeded — skipping duplicate synthetic seed.");
@@ -35,10 +39,11 @@ async function main() {
   const adminEmail =
     process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() ||
     "admin@nexoracrm.dev";
-  const adminPassword =
-    process.env.SEED_ADMIN_PASSWORD || "AdminDemo!2026";
-  const repPassword =
-    process.env.SEED_REP_DEFAULT_PASSWORD || "SalesDemo!2026";
+  const adminPassword = requireSeedPassword("SEED_ADMIN_PASSWORD");
+  const repPassword = requireSeedPassword("SEED_REP_DEFAULT_PASSWORD");
+  if (adminPassword === repPassword) {
+    throw new Error("SEED_ADMIN_PASSWORD and SEED_REP_DEFAULT_PASSWORD must differ.");
+  }
 
   const [adminHash, repHash] = await Promise.all([
     bcrypt.hash(adminPassword, 12),
@@ -734,6 +739,14 @@ async function main() {
   console.log(
     `Seeded NEXORA CRM: 4 users, ${companies.length} companies, ${contacts.length} contacts, ${leads.length} leads, ${deals.length} deals.`
   );
+}
+
+function requireSeedPassword(variable: "SEED_ADMIN_PASSWORD" | "SEED_REP_DEFAULT_PASSWORD"): string {
+  const value = process.env[variable];
+  if (!value || value.length < 12 || /^(replace|change-me)/i.test(value)) {
+    throw new Error(`${variable} must be set to a unique password with at least 12 characters before seeding.`);
+  }
+  return value;
 }
 
 main()
