@@ -1,15 +1,32 @@
-import { Building2 } from "lucide-react";
-import { ModuleFoundationView } from "@/components/shared/module-foundation-view";
+import { redirect } from "next/navigation";
+import { getCurrentServerUser } from "@/lib/auth/session";
+import { companyService } from "@/services/company.service";
+import { CompaniesDirectory } from "@/components/companies/companies-directory";
 
-export default function CompaniesPage() {
+export const dynamic = "force-dynamic";
+
+export default async function CompaniesPage() {
+  const user = await getCurrentServerUser();
+  if (!user) redirect("/login");
+
+  const result = await companyService.listCompanies(user, {
+    page: "1",
+    pageSize: "10",
+  });
+
   return (
-    <ModuleFoundationView
-      title="Companies"
-      description="Maintain organization profiles, websites, industries, and linked contacts or deals."
-      phaseLabel="Phase 03 Module"
-      icon={Building2}
-      emptyTitle="Company accounts activate in Phase 03"
-      emptyDescription="Track customer organizations and view all associated contacts, leads, and deals from each company profile."
+    <CompaniesDirectory
+      isAdmin={user.role === "ADMIN"}
+      initialItems={result.items.map((c) => ({
+        id: c.id,
+        name: c.name,
+        website: c.website,
+        industry: c.industry,
+        archivedAt: c.archivedAt ? c.archivedAt.toISOString() : null,
+        createdAt: c.createdAt.toISOString(),
+        _count: c._count,
+      }))}
+      initialPagination={result.pagination}
     />
   );
 }
