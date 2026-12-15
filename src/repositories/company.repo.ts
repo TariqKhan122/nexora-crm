@@ -153,6 +153,14 @@ export const companyRepository = {
     });
   },
 
+  async canAccessById(id: string, actor: AuthenticatedUser) {
+    const record = await prisma.company.findFirst({
+      where: { id, ...buildCompanyAccessWhere(actor) },
+      select: { id: true },
+    });
+    return Boolean(record);
+  },
+
   async existsById(id: string) {
     return prisma.company.findUnique({
       where: { id },

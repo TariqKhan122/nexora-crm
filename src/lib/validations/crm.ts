@@ -184,6 +184,83 @@ export const contactSortBySchema = z
   .enum(["name", "email", "createdAt", "updatedAt"])
   .default("createdAt");
 
+export const dealStageSchema = z.enum([
+  "NEW_OPPORTUNITY",
+  "IN_DISCUSSION",
+  "PROPOSAL",
+  "NEGOTIATION",
+  "WON",
+  "LOST",
+]);
+
+const dealValueSchema = z
+  .union([z.string().trim().min(1), z.number()])
+  .transform((value) => (typeof value === "string" ? Number(value) : value))
+  .refine((value) => Number.isFinite(value), "Enter a valid deal value.")
+  .refine((value) => value >= 0, "Deal value cannot be negative.")
+  .refine((value) => value <= 9_999_999_999.99, "Deal value is too large.")
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001,
+    "Deal value can have at most two decimal places."
+  );
+
+const calendarDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid YYYY-MM-DD date.")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, "Enter a valid calendar date.");
+
+export const dealSortBySchema = z
+  .enum([
+    "title",
+    "estimatedValue",
+    "expectedCloseDate",
+    "stage",
+    "createdAt",
+    "updatedAt",
+  ])
+  .default("createdAt");
+
+export const listDealsQuerySchema = paginationQuerySchema.extend({
+  stage: dealStageSchema.optional(),
+  ownerId: z.string().trim().max(64).optional().transform((v) => (v || undefined)),
+  companyId: z.string().trim().max(64).optional().transform((v) => (v || undefined)),
+  leadId: z.string().trim().max(64).optional().transform((v) => (v || undefined)),
+  expectedCloseFrom: calendarDateSchema.optional(),
+  expectedCloseTo: calendarDateSchema.optional(),
+  sortBy: dealSortBySchema,
+  sortOrder: sortOrderSchema,
+});
+
+export const createDealSchema = z.object({
+  title: z.string().trim().min(2, "Deal title must be at least 2 characters.").max(160),
+  estimatedValue: dealValueSchema,
+  expectedCloseDate: calendarDateSchema.nullable().optional(),
+  stage: dealStageSchema.default("NEW_OPPORTUNITY"),
+  assignedToId: optionalTrimmedString(64),
+  leadId: optionalTrimmedString(64),
+  companyId: optionalTrimmedString(64),
+  contactId: optionalTrimmedString(64),
+}).strict();
+
+export const updateDealSchema = z.object({
+  title: z.string().trim().min(2, "Deal title must be at least 2 characters.").max(160).optional(),
+  estimatedValue: dealValueSchema.optional(),
+  expectedCloseDate: calendarDateSchema.nullable().optional(),
+  assignedToId: optionalTrimmedString(64),
+  leadId: optionalTrimmedString(64),
+  companyId: optionalTrimmedString(64),
+  contactId: optionalTrimmedString(64),
+  archived: z.boolean().optional(),
+}).strict();
+
+export const transitionDealStageSchema = z.object({
+  stage: dealStageSchema,
+}).strict();
+
 export const listContactsQuerySchema = paginationQuerySchema.extend({
   companyId: z
     .string()
