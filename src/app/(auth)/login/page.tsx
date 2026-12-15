@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
@@ -38,6 +38,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = React.useState(false);
+  const [serverError, setServerError] = React.useState<string | null>(null);
 
   const {
     register,
@@ -52,10 +53,36 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: LoginFormValues) {
-    toast.info(
-      `Validated credentials for ${values.email}. Server-side PostgreSQL authentication is wired in Phase 02.`
-    );
-    router.push("/dashboard");
+    setServerError(null);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        const message =
+          payload?.error?.message ?? "Sign-in failed. Check your credentials.";
+        setServerError(message);
+        return;
+      }
+
+      toast.success(`Welcome back, ${payload.data.user.name}.`);
+      const nextParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      const safeNext =
+        nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+          ? nextParam
+          : "/dashboard";
+      router.push(safeNext);
+      router.refresh();
+    } catch {
+      setServerError("Unable to connect to authentication server.");
+    }
   }
 
   return (
@@ -111,7 +138,7 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex items-center justify-between text-xs text-slate-400">
           <span>NEXORA CRM Platform</span>
-          <span>v0.1 Foundation</span>
+          <span>PostgreSQL + Session Auth</span>
         </div>
       </div>
 
@@ -133,6 +160,16 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {serverError && (
+                <div
+                  role="alert"
+                  className="mb-4 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{serverError}</span>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Work email</Label>
@@ -154,7 +191,7 @@ export default function LoginPage() {
                     <Label htmlFor="password">Password</Label>
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <Lock className="h-3 w-3" />
-                      Protected session
+                      HTTP-only session
                     </span>
                   </div>
                   <div className="relative">
@@ -199,18 +236,18 @@ export default function LoginPage() {
 
               <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
                 <p className="font-medium text-slate-800">
-                  Phase 01 Foundation Preview
+                  Demo Environment Credentials
                 </p>
                 <p className="mt-0.5 text-slate-500">
-                  Database authentication, password hashing, and session cookies
-                  will be enabled in Phase 02. You can preview the{" "}
-                  <Link
-                    href="/dashboard"
-                    className="font-medium text-indigo-600 hover:underline"
-                  >
-                    application shell
-                  </Link>{" "}
-                  directly.
+                  Seeded demo accounts are configured via your local{" "}
+                  <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[11px]">
+                    .env
+                  </code>{" "}
+                  and documented in{" "}
+                  <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[11px]">
+                    README.md
+                  </code>
+                  .
                 </p>
               </div>
             </CardContent>

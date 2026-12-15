@@ -243,9 +243,16 @@ export function AppShell({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onSelect={() => {
-                    toast.info("Session sign-out will activate with database auth in Phase 02.");
-                    router.push("/login");
+                  onSelect={async () => {
+                    try {
+                      await fetch("/api/auth/logout", { method: "POST" });
+                      toast.success("Signed out successfully.");
+                    } catch {
+                      toast.error("Could not reach server to end session.");
+                    } finally {
+                      router.push("/login");
+                      router.refresh();
+                    }
                   }}
                 >
                   <LogOut className="h-4 w-4 text-slate-500" />
