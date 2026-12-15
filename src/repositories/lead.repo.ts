@@ -7,6 +7,7 @@ import {
 import { prisma } from "@/lib/prisma/client";
 import type { AuthenticatedUser } from "@/lib/permissions/rbac";
 import { scopeWhereByRole } from "@/lib/permissions/rbac";
+import { workflowAutomationService } from "@/services/workflow-automation.service";
 
 const LEAD_SORT_FIELDS = {
   fullName: "fullName",
@@ -204,6 +205,52 @@ export const leadRepository = {
         company: { select: { id: true, name: true } },
         contact: { select: { id: true, name: true, email: true } },
       },
+    });
+  },
+
+  async updateWithWorkflow(actor: AuthenticatedUser, id: string, data: {
+    fullName?: string;
+    email?: string;
+    phone?: string | null;
+    companyName?: string | null;
+    companyId?: string | null;
+    contactId?: string | null;
+    source?: LeadSource;
+    status?: LeadStatus;
+    priority?: Priority;
+    notes?: string | null;
+    assignedToId?: string | null;
+    archivedAt?: Date | null;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      // Serialize lead transitions so concurrent requests re-read the committed status.
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT "id" FROM "leads" WHERE "id" = ${id} FOR UPDATE`);
+      if (locked.length === 0) return null;
+      const current = await tx.lead.findFirst({
+        where: { id, ...scopeWhereByRole(actor) },
+        select: { id: true, status: true },
+      });
+      if (!current) return null;
+
+      const isQualificationTransition = data.status === "QUALIFIED" && current.status !== "QUALIFIED";
+      const qualifiedAt = new Date();
+      const lead = await tx.lead.update({
+        where: { id },
+        data,
+        include: {
+          assignedTo: { select: { id: true, name: true, email: true } },
+          company: { select: { id: true, name: true } },
+          contact: { select: { id: true, name: true, email: true } },
+        },
+      });
+      const automation = isQualificationTransition
+        ? await workflowAutomationService.onLeadQualified(tx, {
+            id: lead.id,
+            fullName: lead.fullName,
+            assignedToId: lead.assignedToId,
+          }, qualifiedAt)
+        : undefined;
+      return { lead, automation };
     });
   },
 

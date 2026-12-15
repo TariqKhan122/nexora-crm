@@ -27,8 +27,8 @@ export async function PATCH(
     const actor = await requireRequestUser(request);
     const { id } = await context.params;
     const body = await request.json();
-    const lead = await leadService.updateLead(actor, id, body);
-    return jsonOk({ lead }, 200);
+    const result = await leadService.updateLead(actor, id, body);
+    return jsonOk({ lead: result.lead, ...(result.automation ? { automation: result.automation } : {}) }, 200);
   } catch (error) {
     return jsonError(error);
   }
