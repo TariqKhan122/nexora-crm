@@ -35,6 +35,7 @@ import {
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import type { SelectOption } from "@/components/leads/lead-form-dialog";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
+import { ActivityTimeline, type ActivityItem } from "@/components/activities/activity-timeline";
 
 export interface ContactDetailData {
   id: string;
@@ -66,6 +67,7 @@ export interface ContactDetailData {
     expectedCloseDate: string | null;
     assignedTo: { id: string; name: string };
   }>;
+  activities: ActivityItem[];
 }
 
 export function ContactDetailView({
@@ -306,6 +308,8 @@ export function ContactDetailView({
           </CardContent>
         </Card>
       </div>
+
+      <ActivityTimeline activities={contact.activities} targetType="contact" targetId={contact.id} title={`Activity history (${contact.activities.length})`} />
 
       <ContactFormDialog
         open={editOpen}

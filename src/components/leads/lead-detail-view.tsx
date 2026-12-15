@@ -11,7 +11,6 @@ import {
   CheckSquare,
   Contact2,
   Mail,
-  MessageSquare,
   Pencil,
   Phone,
   Trash2,
@@ -42,6 +41,7 @@ import {
   type SelectOption,
 } from "@/components/leads/lead-form-dialog";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
+import { ActivityTimeline } from "@/components/activities/activity-timeline";
 
 export interface LeadDetailData {
   id: string;
@@ -323,45 +323,9 @@ export function LeadDetailView({
             </CardContent>
           </Card>
 
-          {/* Related Activities & Tasks (Read-Only in Phase 03) */}
+          {/* Related activities and tasks */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-indigo-600" />
-                  Activities ({lead.activities.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {lead.activities.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    No activity notes recorded yet.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {lead.activities.map((activity) => (
-                      <div
-                        key={activity.id}
-                        className="rounded-md border border-slate-100 bg-slate-50/70 p-3"
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
-                          <span className="font-semibold text-slate-700">
-                            {activity.type}
-                          </span>
-                          <span>{formatDateTime(activity.createdAt)}</span>
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                          {activity.content}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          By {activity.createdBy.name}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <ActivityTimeline activities={lead.activities} targetType="lead" targetId={lead.id} title={`Activities (${lead.activities.length})`} />
 
             <Card>
               <CardHeader>
@@ -383,9 +347,9 @@ export function LeadDetailView({
                         className="flex items-start justify-between gap-2 rounded-md border border-slate-100 p-3"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-slate-900">
+                          <Link href={`/tasks/${task.id}`} className="text-xs font-medium text-indigo-700 hover:underline">
                             {task.title}
-                          </p>
+                          </Link>
                           <p className="mt-0.5 text-[11px] text-slate-500">
                             Due {formatDate(task.dueDate)} •{" "}
                             {task.assignedTo.name}

@@ -62,6 +62,13 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
         changedAt: entry.changedAt.toISOString(),
         changedBy: entry.changedBy,
       })),
+      activities: deal.activities.map((activity) => ({
+        id: activity.id,
+        type: activity.type,
+        content: activity.content,
+        createdAt: activity.createdAt.toISOString(),
+        createdBy: activity.createdBy,
+      })),
     }}
   />;
 }

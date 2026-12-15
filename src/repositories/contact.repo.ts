@@ -16,7 +16,7 @@ export type ContactSortField = keyof typeof CONTACT_SORT_FIELDS;
  * Sales Representatives can view contacts linked to their own leads/deals/tasks
  * or unassociated contacts, never contacts exclusively linked to another rep's records.
  */
-function buildContactAccessWhere(actor: AuthenticatedUser): Prisma.ContactWhereInput {
+export function contactAccessWhere(actor: AuthenticatedUser): Prisma.ContactWhereInput {
   if (actor.role === "ADMIN") {
     return {};
   }
@@ -63,7 +63,7 @@ export const contactRepository = {
   ) {
     const where: Prisma.ContactWhereInput = {
       AND: [
-        buildContactAccessWhere(actor),
+        contactAccessWhere(actor),
         params.includeArchived ? {} : { archivedAt: null },
         params.companyId ? { companyId: params.companyId } : {},
         params.search
@@ -112,7 +112,7 @@ export const contactRepository = {
     return prisma.contact.findFirst({
       where: {
         id,
-        ...buildContactAccessWhere(actor),
+        ...contactAccessWhere(actor),
       },
       include: {
         company: {
@@ -142,13 +142,24 @@ export const contactRepository = {
             assignedTo: { select: { id: true, name: true } },
           },
         },
+        activities: {
+          orderBy: { createdAt: "desc" },
+          take: 50,
+          select: {
+            id: true,
+            type: true,
+            content: true,
+            createdAt: true,
+            createdBy: { select: { id: true, name: true } },
+          },
+        },
       },
     });
   },
 
   async canAccessById(id: string, actor: AuthenticatedUser) {
     const record = await prisma.contact.findFirst({
-      where: { id, ...buildContactAccessWhere(actor) },
+      where: { id, ...contactAccessWhere(actor) },
       select: { id: true },
     });
     return Boolean(record);

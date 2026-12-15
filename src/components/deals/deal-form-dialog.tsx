@@ -96,7 +96,7 @@ export function DealFormDialog({
       if (!initialData || selectedCompany !== initialData.companyId) payload.companyId = selectedCompany || null;
       if (!initialData || selectedContact !== initialData.contactId) payload.contactId = selectedContact || null;
       if (!initialData) payload.stage = values.stage;
-      if (isAdmin) payload.assignedToId = values.assignedToId === "__none__" ? null : values.assignedToId;
+      if (isAdmin) payload.assignedToId = values.assignedToId === "__none__" ? defaultOwnerId : values.assignedToId;
       const response = await fetch(initialData ? `/api/deals/${initialData.id}` : "/api/deals", {
         method: initialData ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },

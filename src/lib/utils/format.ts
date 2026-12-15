@@ -22,6 +22,21 @@ export function formatDate(value: Date | string | null | undefined): string {
   }).format(date);
 }
 
+export function formatCalendarDate(value: Date | string | null | undefined): string {
+  if (!value) return "—";
+  const source = typeof value === "string" ? value : value.toISOString();
+  const datePart = source.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return formatDate(value);
+  const date = new Date(`${datePart}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export function formatDateTime(value: Date | string | null | undefined): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
