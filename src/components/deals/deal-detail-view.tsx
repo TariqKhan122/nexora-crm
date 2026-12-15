@@ -17,6 +17,7 @@ import { DealFormDialog, type DealFormValues, type DealOption, type DealStageVal
 import { DealStageBadge } from "@/components/shared/status-badge";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
 import { DEAL_STAGE_OPTIONS, getDealStageLabel } from "@/lib/utils/deal-stages";
+import { ActivityTimeline, type ActivityItem } from "@/components/activities/activity-timeline";
 
 export interface DealDetailData {
   id: string;
@@ -42,6 +43,7 @@ export interface DealDetailData {
     changedAt: string;
     changedBy: { id: string; name: string };
   }>;
+  activities: ActivityItem[];
 }
 
 export function DealDetailView({ deal, isAdmin, owners, leads, companies, contacts }: {
@@ -158,6 +160,8 @@ export function DealDetailView({ deal, isAdmin, owners, leads, companies, contac
         </CardContent>
       </Card>
     </div>
+
+    <ActivityTimeline activities={deal.activities} targetType="deal" targetId={deal.id} title={`Activity history (${deal.activities.length})`} />
 
     <DealFormDialog open={editOpen} onOpenChange={setEditOpen} isAdmin={isAdmin} defaultOwnerId={deal.assignedToId} owners={owners} leads={leads} companies={companies} contacts={contacts} initialData={initialData} onSaved={() => router.refresh()} />
     <ConfirmDialog open={archiveOpen} onOpenChange={setArchiveOpen} title={deal.archivedAt ? `Restore ${deal.title}?` : `Archive ${deal.title}?`} description={deal.archivedAt ? "This deal will be restored to active pipeline lists." : "The deal will leave active pipeline lists while all links and stage history are preserved."} confirmLabel={deal.archivedAt ? "Restore Deal" : "Archive Deal"} variant={deal.archivedAt ? "default" : "destructive"} loading={archiving} onConfirm={confirmArchive} />

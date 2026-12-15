@@ -73,6 +73,13 @@ export default async function ContactDetailPage({
             : null,
           assignedTo: d.assignedTo,
         })),
+        activities: contact.activities.map((activity) => ({
+          id: activity.id,
+          type: activity.type,
+          content: activity.content,
+          createdAt: activity.createdAt.toISOString(),
+          createdBy: activity.createdBy,
+        })),
       }}
     />
   );

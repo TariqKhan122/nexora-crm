@@ -18,7 +18,7 @@ const DEAL_SORT_FIELDS = {
 
 export type DealSortField = keyof typeof DEAL_SORT_FIELDS;
 
-const DEAL_DETAIL_INCLUDE = {
+const DEAL_LIST_INCLUDE = {
   assignedTo: { select: { id: true, name: true, email: true } },
   lead: {
     select: {
@@ -33,9 +33,24 @@ const DEAL_DETAIL_INCLUDE = {
   contact: {
     select: { id: true, name: true, email: true, phone: true, companyId: true },
   },
+} satisfies Prisma.DealInclude;
+
+const DEAL_DETAIL_INCLUDE = {
+  ...DEAL_LIST_INCLUDE,
   stageHistory: {
     orderBy: { changedAt: "desc" as const },
     include: { changedBy: { select: { id: true, name: true } } },
+  },
+  activities: {
+    orderBy: { createdAt: "desc" as const },
+    take: 50,
+    select: {
+      id: true,
+      type: true,
+      content: true,
+      createdAt: true,
+      createdBy: { select: { id: true, name: true } },
+    },
   },
 } satisfies Prisma.DealInclude;
 
@@ -118,7 +133,7 @@ export const dealRepository = {
         orderBy: [{ [field]: params.sortOrder }, { id: "asc" }],
         skip,
         take: params.pageSize,
-        include: DEAL_DETAIL_INCLUDE,
+        include: DEAL_LIST_INCLUDE,
       }),
       prisma.deal.count({ where }),
     ]);

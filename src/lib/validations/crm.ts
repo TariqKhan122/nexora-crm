@@ -316,3 +316,72 @@ export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;
 export type ListContactsQuery = z.infer<typeof listContactsQuerySchema>;
 export type CreateContactInput = z.infer<typeof createContactSchema>;
 export type UpdateContactInput = z.infer<typeof updateContactSchema>;
+
+export const taskStatusSchema = z.enum(["PENDING", "COMPLETED", "CANCELLED"]);
+export const activityTypeSchema = z.enum(["NOTE", "CALL", "EMAIL", "MEETING", "STATUS_CHANGE"]);
+export const taskSortBySchema = z.enum(["title", "dueDate", "status", "createdAt", "updatedAt"]).default("dueDate");
+
+function atMostOneRelatedRecord(
+  value: { leadId?: string | null; contactId?: string | null; dealId?: string | null },
+  context: z.RefinementCtx
+) {
+  const count = [value.leadId, value.contactId, value.dealId].filter(Boolean).length;
+  if (count > 1) {
+    context.addIssue({ code: "custom", message: "Link a record to only one lead, contact, or deal." });
+  }
+}
+
+export const listTasksQuerySchema = paginationQuerySchema.extend({
+  status: taskStatusSchema.optional(),
+  ownerId: z.string().trim().max(64).optional().transform((value) => value || undefined),
+  dueFrom: calendarDateSchema.optional(),
+  dueTo: calendarDateSchema.optional(),
+  bucket: z.enum(["all", "upcoming", "overdue"]).default("all"),
+  sortBy: taskSortBySchema,
+  sortOrder: sortOrderSchema,
+}).superRefine((query, context) => {
+  if (query.dueFrom && query.dueTo && query.dueFrom > query.dueTo) {
+    context.addIssue({ code: "custom", path: ["dueTo"], message: "Due date range is invalid." });
+  }
+});
+
+export const createTaskSchema = z.object({
+  title: z.string().trim().min(2, "Task title must be at least 2 characters.").max(160),
+  description: optionalTrimmedString(5000),
+  dueDate: calendarDateSchema,
+  assignedToId: optionalTrimmedString(64),
+  leadId: optionalTrimmedString(64),
+  contactId: optionalTrimmedString(64),
+  dealId: optionalTrimmedString(64),
+}).strict().superRefine(atMostOneRelatedRecord);
+
+export const updateTaskSchema = z.object({
+  title: z.string().trim().min(2, "Task title must be at least 2 characters.").max(160).optional(),
+  description: optionalTrimmedString(5000),
+  dueDate: calendarDateSchema.optional(),
+  assignedToId: optionalTrimmedString(64),
+  leadId: optionalTrimmedString(64),
+  contactId: optionalTrimmedString(64),
+  dealId: optionalTrimmedString(64),
+}).strict().superRefine(atMostOneRelatedRecord);
+
+export const updateTaskStatusSchema = z.object({ status: taskStatusSchema }).strict();
+
+export const createActivitySchema = z.object({
+  type: activityTypeSchema.default("NOTE"),
+  content: z.string().trim().min(1, "Activity content is required.").max(5000),
+  leadId: optionalTrimmedString(64),
+  contactId: optionalTrimmedString(64),
+  dealId: optionalTrimmedString(64),
+}).strict().superRefine((value, context) => {
+  const related = [value.leadId, value.contactId, value.dealId].filter(Boolean).length;
+  if (related !== 1) {
+    context.addIssue({ code: "custom", message: "Choose exactly one lead, contact, or deal for this activity." });
+  }
+});
+
+export const listActivitiesQuerySchema = paginationQuerySchema.extend({
+  leadId: z.string().trim().max(64).optional().transform((value) => value || undefined),
+  contactId: z.string().trim().max(64).optional().transform((value) => value || undefined),
+  dealId: z.string().trim().max(64).optional().transform((value) => value || undefined),
+}).superRefine((value, context) => atMostOneRelatedRecord(value, context));
