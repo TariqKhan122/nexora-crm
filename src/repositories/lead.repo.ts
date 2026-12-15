@@ -97,6 +97,8 @@ export const leadRepository = {
         id: true,
         assignedToId: true,
         archivedAt: true,
+        companyId: true,
+        contactId: true,
       },
     });
   },

@@ -146,6 +146,14 @@ export const contactRepository = {
     });
   },
 
+  async canAccessById(id: string, actor: AuthenticatedUser) {
+    const record = await prisma.contact.findFirst({
+      where: { id, ...buildContactAccessWhere(actor) },
+      select: { id: true },
+    });
+    return Boolean(record);
+  },
+
   async existsById(id: string) {
     return prisma.contact.findUnique({
       where: { id },
