@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatCalendarDate } from "@/lib/utils/format";
 import {
   Select,
   SelectContent,
@@ -178,7 +179,12 @@ export function LeadFormDialog({
         return;
       }
 
-      toast.success(isEdit ? "Lead updated." : "Lead created.");
+      const followUpTask = json?.data?.automation?.followUpTask;
+      if (followUpTask) {
+        toast.success(`Lead qualified. Follow-up task created and due ${formatCalendarDate(followUpTask.dueDate)}.`);
+      } else {
+        toast.success(isEdit ? "Lead updated." : "Lead created.");
+      }
       onOpenChange(false);
       onSaved();
     } catch {

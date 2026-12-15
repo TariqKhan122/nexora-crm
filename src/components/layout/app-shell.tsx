@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { UserRole } from "@/lib/constants/navigation";
-import { getInitials } from "@/lib/utils/format";
+import { formatDateTime, getInitials } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
 export interface ShellUser {
@@ -40,6 +40,16 @@ export interface ShellUser {
 interface AppShellProps {
   user?: ShellUser;
   children: React.ReactNode;
+}
+
+interface ShellNotification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  linkUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
 }
 
 const DEFAULT_SHELL_USER: ShellUser = {
@@ -56,12 +66,51 @@ export function AppShell({
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [notifications, setNotifications] = React.useState<ShellNotification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = React.useState(0);
+  const [notificationsLoading, setNotificationsLoading] = React.useState(false);
+  const [notificationsError, setNotificationsError] = React.useState("");
 
   function handleQuickSearch(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
     router.push(`/leads?search=${encodeURIComponent(trimmed)}`);
+  }
+
+  async function loadNotifications() {
+    setNotificationsLoading(true);
+    setNotificationsError("");
+    try {
+      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error?.message ?? "Could not load notifications.");
+      setNotifications(result.data.notifications as ShellNotification[]);
+      setUnreadNotifications(result.data.unreadCount as number);
+    } catch (error) {
+      setNotificationsError(error instanceof Error ? error.message : "Could not load notifications.");
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }
+
+  async function openNotification(notification: ShellNotification) {
+    if (!notification.isRead) {
+      try {
+        const response = await fetch(`/api/notifications/${encodeURIComponent(notification.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isRead: true }),
+        });
+        if (!response.ok) throw new Error("Could not mark notification as read.");
+        setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, isRead: true } : item));
+        setUnreadNotifications((count) => Math.max(0, count - 1));
+      } catch {
+        toast.error("Could not update notification status.");
+      }
+    }
+    const href = notification.linkUrl?.startsWith("/") && !notification.linkUrl.startsWith("//") ? notification.linkUrl : null;
+    if (href) router.push(href);
   }
 
   return (
@@ -178,26 +227,30 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={(open) => { if (open) void loadNotifications(); }}>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Notifications"
+                  aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : "Notifications"}
                   className="relative"
                 >
                   <Bell className="h-4 w-4 text-slate-600" />
+                  {unreadNotifications > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 p-3">
+              <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3">
                 <DropdownMenuLabel className="px-0 pt-0">
-                  Notifications
+                  Notifications {unreadNotifications > 0 && <span className="ml-1 text-indigo-600">({unreadNotifications} unread)</span>}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <p className="py-4 text-center text-xs text-slate-500">
-                  No new notifications yet. Automated lead and task alerts will appear here.
-                </p>
+                {notificationsLoading ? <p className="py-4 text-center text-xs text-slate-500">Loading notifications…</p>
+                  : notificationsError ? <p role="alert" className="py-4 text-center text-xs text-rose-700">{notificationsError}</p>
+                    : notifications.length === 0 ? <p className="py-4 text-center text-xs text-slate-500">No notifications yet.</p>
+                      : <div className="max-h-[min(65vh,28rem)] overflow-y-auto">{notifications.map((notification) => <DropdownMenuItem key={notification.id} onSelect={() => void openNotification(notification)} className="items-start whitespace-normal py-2.5">
+                        <span className="flex w-full gap-2"><span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.isRead ? "bg-slate-200" : "bg-indigo-600"}`} /><span className="min-w-0"><span className="block text-xs font-semibold text-slate-800">{notification.title}</span><span className="mt-0.5 block text-xs leading-relaxed text-slate-600">{notification.message}</span><span className="mt-1 block text-[10px] text-slate-400">{formatDateTime(notification.createdAt)}</span></span></span>
+                      </DropdownMenuItem>)}</div>}
               </DropdownMenuContent>
             </DropdownMenu>
 

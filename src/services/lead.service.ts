@@ -225,7 +225,7 @@ export const leadService = {
           ? new Date()
           : null;
 
-    return leadRepository.update(id, {
+    const result = await leadRepository.updateWithWorkflow(actor, id, {
       ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
       ...(input.email !== undefined ? { email: input.email } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
@@ -245,6 +245,13 @@ export const leadService = {
         ? { archivedAt: archivedAtUpdate }
         : {}),
     });
+    if (!result) {
+      const latest = await leadRepository.findRawById(id);
+      if (!latest) throw new NotFoundError("Lead not found.");
+      assertRecordAccess(actor, latest.assignedToId, "lead");
+      throw new ConflictError("The lead changed while it was being updated. Refresh and try again.");
+    }
+    return result;
   },
 
   async deleteLead(actor: AuthenticatedUser, rawId: string) {
