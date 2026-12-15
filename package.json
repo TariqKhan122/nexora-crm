@@ -15,8 +15,11 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.1"
+    }
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
@@ -51,7 +54,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
-    "eslint": "^10",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.1",
     "jsdom": "^31.3.0",
     "prisma": "^6.19.3",

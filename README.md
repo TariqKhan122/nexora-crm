@@ -17,7 +17,7 @@ Next.js 16 App Router, React 19, TypeScript, Prisma 6, PostgreSQL, Zod 4, Vitest
 
 ## Prerequisites
 
-- Node.js compatible with the versions required by the installed Next.js release.
+- Node.js `>=20.9.0` (required by the installed Next.js release).
 - npm.
 - PostgreSQL 14 or newer (or another PostgreSQL version supported by Prisma 6).
 - Gemini API key only if AI generation is needed.
@@ -41,8 +41,8 @@ Edit `.env` locally. Do not commit it or paste secrets into issue reports. Varia
 | `GEMINI_MODEL` | Optional Gemini model name. |
 | `GEMINI_TIMEOUT_MS` | Optional provider timeout, bounded by the application. |
 | `SEED_ADMIN_EMAIL` | Optional synthetic seed administrator email. |
-| `SEED_ADMIN_PASSWORD` | Optional synthetic seed administrator password. |
-| `SEED_REP_DEFAULT_PASSWORD` | Optional synthetic seed representative password. |
+| `SEED_ADMIN_PASSWORD` | Development seed administrator password; set a unique value of at least 12 characters. |
+| `SEED_REP_DEFAULT_PASSWORD` | Development seed representative password; set a different unique value of at least 12 characters. |
 
 Never expose `GEMINI_API_KEY` or `AUTH_SECRET` through `NEXT_PUBLIC_*` variables. `.env.example` contains development placeholders only.
 
@@ -56,7 +56,7 @@ npm run db:deploy
 npm run db:seed
 ```
 
-For local schema development, `npm run db:migrate` runs `prisma migrate dev` and creates/applies a migration if the schema changed. Use `npm run db:deploy` for an existing migration history. `npm run db:seed` creates synthetic demo records only when the database has no users; it skips an already seeded database. Do not run seed against a database containing real customer data unless you have reviewed the seed guard and target explicitly.
+For local schema development, `npm run db:migrate` runs `prisma migrate dev` and creates/applies a migration if the schema changed. Use `npm run db:deploy` for an existing migration history. Before seeding a fresh development database, replace both seed password placeholders with different unique passwords of at least 12 characters. The seed is disabled when `NODE_ENV=production`, writes synthetic demo data only when no users exist, and skips an already seeded database. It is not a production bootstrap mechanism.
 
 The initial migration is `prisma/migrations/20261215160835_init`. No later migrations are currently present. See [database ERD](docs/database/erd.md) for tables, constraints, ownership, and deletion behavior.
 
@@ -86,7 +86,7 @@ npm run build
 npm run start
 ```
 
-Deploy behind HTTPS, configure a strong `AUTH_SECRET`, set `APP_URL` to the canonical HTTPS origin, and provide a production `DATABASE_URL`. The application adds HSTS in production and uses secure, HttpOnly, SameSite=Lax session cookies.
+Deploy behind HTTPS, configure a strong `AUTH_SECRET`, set `APP_URL` to the canonical HTTPS origin, and provide a production `DATABASE_URL`. The application adds HSTS in production and uses secure, HttpOnly, SameSite=Lax session cookies. Use `npm run db:deploy` during the release migration step; do not run `db:migrate` or the demo seed in production. See [deployment guide](docs/deployment.md) and [release checklist](docs/release-checklist.md).
 
 ## Authentication and authorization
 
@@ -120,3 +120,5 @@ docs/architecture/       Phase implementation notes
 - [Database schema and ERD](docs/database/erd.md)
 - [Workflow automation API details](docs/api/phase-08-workflow-automation.md)
 - [AI integration design](docs/architecture/phase-07-ai-integration.md)
+- [Provider-neutral deployment guide](docs/deployment.md)
+- [Production release checklist](docs/release-checklist.md)
