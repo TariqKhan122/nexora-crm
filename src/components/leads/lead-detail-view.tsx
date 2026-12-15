@@ -42,6 +42,7 @@ import {
 } from "@/components/leads/lead-form-dialog";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
 import { ActivityTimeline } from "@/components/activities/activity-timeline";
+import { LeadAiTools } from "@/components/leads/lead-ai-tools";
 
 export interface LeadDetailData {
   id: string;
@@ -221,6 +222,8 @@ export function LeadDetailView({
           </>
         }
       />
+
+      <LeadAiTools leadId={lead.id} hasDeals={lead.deals.length > 0} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Main Column */}
