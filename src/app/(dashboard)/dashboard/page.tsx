@@ -13,5 +13,5 @@ export default async function DashboardPage() {
   } catch {
     return <Card><CardHeader><CardTitle>Dashboard temporarily unavailable</CardTitle></CardHeader><CardContent><p className="text-sm text-slate-600">We couldn’t load analytics. Refresh this page to try again.</p></CardContent></Card>;
   }
-  return <AnalyticsDashboard initialData={initialData} isAdmin={user.role === "ADMIN"} />;
+  return <AnalyticsDashboard initialData={initialData} isAdmin={user.role === "ADMIN"} view="overview" />;
 }

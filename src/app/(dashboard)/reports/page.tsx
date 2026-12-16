@@ -1,15 +1,19 @@
-import { BarChart3 } from "lucide-react";
-import { ModuleFoundationView } from "@/components/shared/module-foundation-view";
+import { redirect } from "next/navigation";
+import { getCurrentServerUser } from "@/lib/auth/session";
+import { dashboardService } from "@/services/dashboard.service";
+import { AnalyticsDashboard } from "@/components/dashboard/analytics-dashboard";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export default function ReportsPage() {
-  return (
-    <ModuleFoundationView
-      title="Sales Reports"
-      description="Analyze pipeline conversion, won vs. lost outcomes, and representative performance."
-      phaseLabel="Phase 06 Module"
-      icon={BarChart3}
-      emptyTitle="Sales reporting activates in Phase 06"
-      emptyDescription="Interactive Recharts visualizations and date-filtered performance breakdowns will pull directly from persisted database records."
-    />
-  );
+export default async function ReportsPage() {
+  const user = await getCurrentServerUser();
+  if (!user) redirect("/login");
+
+  let initialData: Awaited<ReturnType<typeof dashboardService.getAnalytics>>;
+  try {
+    initialData = await dashboardService.getAnalytics(user, { range: "30d" });
+  } catch {
+    return <Card><CardHeader><CardTitle>Reports temporarily unavailable</CardTitle></CardHeader><CardContent><p className="text-sm text-slate-600">We couldn’t load analytics. Refresh this page to try again.</p></CardContent></Card>;
+  }
+
+  return <AnalyticsDashboard initialData={initialData} isAdmin={user.role === "ADMIN"} view="reports" />;
 }
