@@ -2,8 +2,17 @@
  * Shared presentation formatting helpers for currency, dates, and user initials.
  */
 
-export function formatCurrency(amount: number, currency = "USD"): string {
-  const safeAmount = Number.isFinite(amount) ? amount : 0;
+export type DecimalValue = number | string;
+
+/** Keep decimal strings intact for editable inputs; Prisma Decimal JSON uses strings. */
+export function formatDecimalInput(value: DecimalValue): string {
+  if (typeof value === "string") return value;
+  return Number.isFinite(value) ? value.toFixed(2) : "0.00";
+}
+
+export function formatCurrency(amount: DecimalValue, currency = "USD"): string {
+  const numericAmount = typeof amount === "number" ? amount : Number(amount);
+  const safeAmount = Number.isFinite(numericAmount) ? numericAmount : 0;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,

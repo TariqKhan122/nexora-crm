@@ -15,14 +15,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { DealFormDialog, type DealFormValues, type DealOption, type DealStageValue } from "@/components/deals/deal-form-dialog";
 import { DealStageBadge } from "@/components/shared/status-badge";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
+import { formatCurrency, formatDate, formatDateTime, formatDecimalInput, type DecimalValue } from "@/lib/utils/format";
 import { DEAL_STAGE_OPTIONS, getDealStageLabel } from "@/lib/utils/deal-stages";
 import { ActivityTimeline, type ActivityItem } from "@/components/activities/activity-timeline";
 
 export interface DealDetailData {
   id: string;
   title: string;
-  estimatedValue: number;
+  estimatedValue: DecimalValue;
   expectedCloseDate: string | null;
   stage: DealStageValue;
   assignedToId: string;
@@ -94,7 +94,7 @@ export function DealDetailView({ deal, isAdmin, owners, leads, companies, contac
   const initialData: DealFormValues = {
     id: deal.id,
     title: deal.title,
-    estimatedValue: deal.estimatedValue.toFixed(2),
+    estimatedValue: formatDecimalInput(deal.estimatedValue),
     expectedCloseDate: deal.expectedCloseDate?.slice(0, 10) ?? "",
     stage: deal.stage,
     assignedToId: deal.assignedToId,

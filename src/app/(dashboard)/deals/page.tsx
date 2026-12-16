@@ -34,7 +34,7 @@ export default async function DealsPage({
     initialItems={dealResult.items.map((deal) => ({
       id: deal.id,
       title: deal.title,
-      estimatedValue: Number(deal.estimatedValue),
+      estimatedValue: deal.estimatedValue.toString(),
       expectedCloseDate: deal.expectedCloseDate?.toISOString() ?? null,
       stage: deal.stage,
       assignedToId: deal.assignedToId,
