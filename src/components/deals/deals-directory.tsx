@@ -17,13 +17,13 @@ import { PageHeader } from "@/components/shared/page-header";
 import { PaginationBar } from "@/components/shared/pagination-bar";
 import { DealFormDialog, type DealFormValues, type DealOption, type DealStageValue } from "@/components/deals/deal-form-dialog";
 import { DealStageBadge } from "@/components/shared/status-badge";
-import { formatCurrency, formatDate } from "@/lib/utils/format";
+import { formatCurrency, formatDate, formatDecimalInput, type DecimalValue } from "@/lib/utils/format";
 import { DEAL_STAGE_OPTIONS } from "@/lib/utils/deal-stages";
 
 export interface DealListItem {
   id: string;
   title: string;
-  estimatedValue: number;
+  estimatedValue: DecimalValue;
   expectedCloseDate: string | null;
   stage: DealStageValue;
   archivedAt: string | null;
@@ -185,7 +185,7 @@ export function DealsDirectory({
               <TableCell className="whitespace-nowrap">{formatDate(deal.expectedCloseDate)}</TableCell>
               <TableCell><div className="flex justify-end gap-1">
                 <Button asChild variant="ghost" size="icon" aria-label="View deal"><Link href={`/deals/${deal.id}`}><Eye className="h-4 w-4" /></Link></Button>
-                <Button type="button" variant="ghost" size="icon" aria-label="Edit deal" onClick={() => { setEditing({ id: deal.id, title: deal.title, estimatedValue: deal.estimatedValue.toFixed(2), expectedCloseDate: deal.expectedCloseDate?.slice(0, 10) ?? "", stage: deal.stage, assignedToId: deal.assignedTo.id, leadId: deal.lead?.id ?? "", companyId: deal.company?.id ?? "", contactId: deal.contact?.id ?? "" }); setFormOpen(true); }}><Pencil className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Edit deal" onClick={() => { setEditing({ id: deal.id, title: deal.title, estimatedValue: formatDecimalInput(deal.estimatedValue), expectedCloseDate: deal.expectedCloseDate?.slice(0, 10) ?? "", stage: deal.stage, assignedToId: deal.assignedTo.id, leadId: deal.lead?.id ?? "", companyId: deal.company?.id ?? "", contactId: deal.contact?.id ?? "" }); setFormOpen(true); }}><Pencil className="h-4 w-4" /></Button>
                 <Button type="button" variant="ghost" size="icon" aria-label={deal.archivedAt ? "Restore deal" : "Archive deal"} onClick={() => setArchiveTarget(deal)}>{deal.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
               </div></TableCell>
             </TableRow>)}
